@@ -174,7 +174,7 @@ public:
 
     void printTicket(const Booking& b) const {
         const Show* s = findShow(b.showID);
-        cout << "\n  ---------------- TICKET ----------------\n";
+        cout << "\n TICKET \n";
         cout << "  Ticket ID : " << b.ticketID << "\n";
         cout << "  Customer  : " << b.customerName << "\n";
         if (s != nullptr) {
@@ -183,8 +183,7 @@ public:
             cout << "  Time      : " << s->slot << "  (Show " << s->showID << ")\n";
         }
         cout << "  Seats     : " << seatRange(b.row, b.startCol, b.seatCount) << "  (" << b.seatCount << " seat(s))\n";
-        cout << "  Total     : $" << b.totalPrice << "\n";
-        cout << "  ----------------------------------------\n";
+        cout << "  Total     : $" << b.totalPrice << "\n\n";
     }
 
 
