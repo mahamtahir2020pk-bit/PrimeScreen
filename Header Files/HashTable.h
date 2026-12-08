@@ -21,10 +21,41 @@ private:
 
     int hashFunction(int key) const { return key % capacity; }
 
+    static bool isPrime(int n) {
+        if (n < 2) return false;
+        for (int d = 2; d * d <= n; d++)
+            if (n % d == 0) return false;
+        return true;
+    }
+
+    // Moves every node into a table about twice as big. O(n)
+    void rehash() {
+        int newCapacity = capacity * 2 + 1;
+        while (!isPrime(newCapacity)) newCapacity++;
+
+        HashNode** bigger = new HashNode * [newCapacity];
+        for (int i = 0; i < newCapacity; i++)
+            bigger[i] = nullptr;
+
+        for (int i = 0; i < capacity; i++) {
+            HashNode* cur = table[i];
+            while (cur != nullptr) {
+                HashNode* next = cur->next;
+                int index = cur->ticketID % newCapacity;
+                cur->next = bigger[index];
+                bigger[index] = cur;
+                cur = next;
+            }
+        }
+        delete[] table;
+        table = bigger;
+        capacity = newCapacity;
+    }
+
 public:
     HashTable(int cap = 1009) : capacity(cap), count(0) {
         table = new HashNode * [capacity];
-        for (int i = 0; i < capacity; i++) 
+        for (int i = 0; i < capacity; i++)
             table[i] = nullptr;
     }
 
@@ -34,11 +65,16 @@ public:
     }
 
     int getCount() const { return count; }
+    int getCapacity() const { return capacity; }
 
     // Returns false if the ticket ID already exists as duplicate IDs are not allowed.
     bool insert(int ticketID, Booking* booking) {
-        if (search(ticketID) != nullptr) 
+        if (search(ticketID) != nullptr)
             return false;
+
+        // keep the load factor at or below 0.75
+        if ((count + 1) * 4 > capacity * 3)
+            rehash();
 
         int index = hashFunction(ticketID);
         HashNode* node = new HashNode;
@@ -54,7 +90,7 @@ public:
     Booking* search(int ticketID) const {
         for (HashNode* cur = table[hashFunction(ticketID)]; cur != nullptr; cur = cur->next)
 
-            if (cur->ticketID == ticketID) 
+            if (cur->ticketID == ticketID)
                 return cur->booking;
 
         return nullptr;
@@ -65,19 +101,19 @@ public:
         HashNode* prev = nullptr;
         HashNode* cur = table[index];
 
-        while (cur != nullptr && cur->ticketID != ticketID) { 
-                prev = cur; 
-                cur = cur->next; 
-            }
+        while (cur != nullptr && cur->ticketID != ticketID) {
+            prev = cur;
+            cur = cur->next;
+        }
 
-        if (cur == nullptr) 
+        if (cur == nullptr)
             return false;
 
-        if (prev == nullptr) 
-            table[index] = cur->next; 
-        else   
+        if (prev == nullptr)
+            table[index] = cur->next;
+        else
             prev->next = cur->next;
-            
+
         delete cur;
         count--;
         return true;

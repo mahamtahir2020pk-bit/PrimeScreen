@@ -30,7 +30,7 @@ struct Room {
     string name;
     int rows;
     int cols;
-    int price;          
+    int price;
     Room() : rows(0), cols(0), price(0) {}
 };
 
@@ -40,7 +40,7 @@ public:
     int showID;
     int movieIndex;
     int roomIndex;
-    string slot;              
+    string slot;
     int price;
     SeatMap* seatMap;
     BookingList bookings;
@@ -51,7 +51,7 @@ public:
     }
     ~Show() { delete seatMap; }
 
-    Show(const Show&) = delete;                
+    Show(const Show&) = delete;
     Show& operator=(const Show&) = delete;
 };
 
@@ -101,6 +101,12 @@ public:
             rooms[roomIdx].rows, rooms[roomIdx].cols);
         shows[showCount++] = s;
         return s;
+    }
+
+    bool isSlotTaken(int roomIdx, const string& slot) const {
+        for (int i = 0; i < showCount; i++)
+            if (shows[i]->roomIndex == roomIdx && shows[i]->slot == slot) return true;
+        return false;
     }
 
     // Builds the default cinema
@@ -158,13 +164,13 @@ public:
 
     // The "Available Movies" table
     void displayShows() const {
-        cout << "\n  " << padRight("ID", 5) << padRight("Movie", 20) << padRight("Room", 13)
+        cout << "\n  " << padRight("ID", 5) << padRight("Movie", 27) << padRight("Room", 13)
             << padRight("Time", 11) << padRight("Price", 8) << "Free seats\n";
-        cout << "  " << string(68, '-') << "\n";
+        cout << "  " << string(75, '-') << "\n";
         for (int i = 0; i < showCount; i++) {
             const Show* s = shows[i];
             cout << "  " << padRight(to_string(s->showID), 5)
-                << padRight(movies[s->movieIndex].title, 20)
+                << padRight(movies[s->movieIndex].title, 27)
                 << padRight(rooms[s->roomIndex].name, 13)
                 << padRight(s->slot, 11)
                 << padRight("$" + to_string(s->price), 8)

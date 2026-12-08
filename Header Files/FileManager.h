@@ -33,40 +33,54 @@ private:
             return false;
 
         b.customerName = p[2];
-        if (b.customerName.empty() || b.ticketID <= 0 || b.showID <= 0) 
+        if (b.customerName.empty() || b.ticketID <= 0 || b.showID <= 0)
             return false;
-        
-        if (b.seatCount < 1 || b.seatCount > Cinema::MAX_GROUP) 
+
+        if (b.seatCount < 1 || b.seatCount > Cinema::MAX_GROUP)
             return false;
-        
+
         return true;
     }
 
+    // Keeps a copy of a file before the program rewrites it.
+    static void backup(const string& path) {
+        ifstream in(path.c_str());
+        if (!in) return;
+        ofstream out((path + ".bak").c_str());
+        string line;
+        while (getline(in, line)) out << line << '\n';
+    }
+
 public:
+    static bool anyCoreFileExists() {
+        ifstream mf("data/movies.txt"), rf("data/rooms.txt"), sf("data/shows.txt"), bf("data/bookings.txt");
+        return mf || rf || sf || bf;
+    }
+
     static bool saveAll(const Cinema& c, string& error) {
         {
-            ofstream file("movies.txt");
-            if (!file) { 
-                error = "cannot write movies.txt"; 
-                return false;  
+            ofstream file("data/movies.txt");
+            if (!file) {
+                error = "cannot write data/movies.txt (run the program from the project folder)";
+                return false;
             }
-            for (int i = 0; i < Cinema::MOVIE_COUNT; i++) 
+            for (int i = 0; i < Cinema::MOVIE_COUNT; i++)
                 file << c.movies[i].title << '|' << c.movies[i].duration << '\n';
         }
         {
-            ofstream file("rooms.txt");
-            if (!file) { 
-                error = "cannot write rooms.txt"; 
-                return false; 
+            ofstream file("data/rooms.txt");
+            if (!file) {
+                error = "cannot write data/rooms.txt (run the program from the project folder)";
+                return false;
             }
             for (int i = 0; i < Cinema::ROOM_COUNT; i++)
                 file << c.rooms[i].name << '|' << c.rooms[i].rows << '|' << c.rooms[i].cols << '|' << c.rooms[i].price << '\n';
         }
         {
-            ofstream file("shows.txt");
-            if (!file) { 
-                error = "cannot write shows.txt"; 
-                return false; 
+            ofstream file("data/shows.txt");
+            if (!file) {
+                error = "cannot write data/shows.txt (run the program from the project folder)";
+                return false;
             }
 
             for (int i = 0; i < c.showCount; i++) {
@@ -75,39 +89,39 @@ public:
             }
         }
         {
-            ofstream file("bookings.txt");
-            if (!file) { 
-                error = "cannot write bookings.txt"; 
-                return false; 
+            ofstream file("data/bookings.txt");
+            if (!file) {
+                error = "cannot write data/bookings.txt (run the program from the project folder)";
+                return false;
             }
             for (int i = 0; i < c.showCount; i++)
                 for (BookingNode* n = c.shows[i]->bookings.getHead(); n != nullptr; n = n->next)
                     writeBooking(file, n->data);
         }
         {
-            ofstream file("cancelled.txt");
-            if (!file) { 
-                error = "cannot write cancelled.txt"; 
+            ofstream file("data/cancelled.txt");
+            if (!file) {
+                error = "cannot write data/cancelled.txt (run the program from the project folder)";
                 return false;
             }
             for (CancellationStack::Node* n = c.cancelStack.getTop(); n != nullptr; n = n->next)
                 writeBooking(file, n->data);
         }
         {
-            ofstream file("queue.txt");
-            if (!file) { 
-                error = "cannot write queue.txt"; 
-                return false; 
+            ofstream file("data/queue.txt");
+            if (!file) {
+                error = "cannot write data/queue.txt (run the program from the project folder)";
+                return false;
             }
             for (CustomerQueue::Node* n = c.customerQueue.getFront(); n != nullptr; n = n->next)
                 file << n->data.customerID << '|' << n->data.name << '|' << n->data.showID << '|'
                 << n->data.groupSize << '|' << n->data.arrivalSec << '\n';
         }
         {
-            ofstream file("meta.txt");
-            if (!file) { 
-                error = "cannot write meta.txt"; 
-                return false; 
+            ofstream file("data/meta.txt");
+            if (!file) {
+                error = "cannot write data/meta.txt (run the program from the project folder)";
+                return false;
             }
             file << c.nextTicketID << '|' << c.nextCustomerID << '\n';
         }
@@ -116,7 +130,7 @@ public:
 
     // Returns false when there is no usable saved cinema, the caller will then build the defaults.
     static bool loadAll(Cinema& c, string& report) {
-        ifstream mf("movies.txt"), rf("rooms.txt"), sf("shows.txt");
+        ifstream mf("data/movies.txt"), rf("data/rooms.txt"), sf("data/shows.txt");
         if (!mf || !rf || !sf) return false;
 
         string line;
@@ -125,9 +139,9 @@ public:
         int n = 0;
         while (n < Cinema::MOVIE_COUNT && getline(mf, line)) {
             line = trim(line);
-            if (line.empty()) 
+            if (line.empty())
                 continue;
-            
+
             int duration = 0;
             if (splitLine(line, p, 2) != 2 || p[0].empty() || !toInt(p[1], duration)) return false;
 
@@ -169,29 +183,29 @@ public:
 
         int skipped = 0, tickets = 0, undoable = 0, queued = 0;
 
-        ifstream bf("bookings.txt");
+        ifstream bf("data/bookings.txt");
         while (bf && getline(bf, line)) {
             line = trim(line);
             if (line.empty()) continue;
-            
+
             Booking b;
-            if (!parseBooking(line, b) || !c.restoreBooking(b)) { 
-                    skipped++; 
-                    continue; 
-                }
+            if (!parseBooking(line, b) || !c.restoreBooking(b)) {
+                skipped++;
+                continue;
+            }
             tickets++;
         }
 
-        ifstream cf("cancelled.txt");
+        ifstream cf("data/cancelled.txt");
         Stack<Booking> temp;
         while (cf && getline(cf, line)) {
             line = trim(line);
             if (line.empty()) continue;
 
             Booking b;
-            if (!parseBooking(line, b)) {  
-                skipped++; 
-                continue; 
+            if (!parseBooking(line, b)) {
+                skipped++;
+                continue;
             }
 
             temp.push(b);
@@ -199,13 +213,13 @@ public:
             undoable++;
         }
         Booking moved;
-        while (temp.pop(moved)) 
+        while (temp.pop(moved))
             c.cancelStack.push(moved);
 
-        ifstream qf("queue.txt");
+        ifstream qf("data/queue.txt");
         while (qf && getline(qf, line)) {
             line = trim(line);
-            if (line.empty()) 
+            if (line.empty())
                 continue;
 
             Customer cu;
@@ -215,32 +229,36 @@ public:
                 skipped++;
                 continue;
             }
-            
+
             cu.name = p[1];
             c.customerQueue.enqueue(cu);
-            if (cu.customerID >= c.nextCustomerID) 
+            if (cu.customerID >= c.nextCustomerID)
                 c.nextCustomerID = cu.customerID + 1;
-            
+
             queued++;
         }
 
-        ifstream metaf("meta.txt");
+        ifstream metaf("data/meta.txt");
         if (metaf && getline(metaf, line)) {
             int t = 0, cust = 0;
             if (splitLine(trim(line), p, 2) == 2 && toInt(p[0], t) && toInt(p[1], cust)) {
-                if (t > c.nextTicketID) 
+                if (t > c.nextTicketID)
                     c.nextTicketID = t;
                 if (cust > c.nextCustomerID)
-                     c.nextCustomerID = cust;
+                    c.nextCustomerID = cust;
             }
         }
 
         report = "Loaded " + to_string(c.showCount) + " shows, " + to_string(tickets) + " tickets, " +
             to_string(undoable) + " undoable cancellations, " + to_string(queued) + " queued customers";
 
-        if (skipped > 0) 
-            report += " (" + to_string(skipped) + " invalid lines skipped)";
-        
+        if (skipped > 0) {
+            backup("data/bookings.txt");
+            backup("data/cancelled.txt");
+            backup("data/queue.txt");
+            report += " (" + to_string(skipped) + " invalid lines skipped, originals kept as .bak)";
+        }
+
         report += ".";
         return true;
     }
