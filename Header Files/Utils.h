@@ -32,7 +32,7 @@ inline bool toInt(const string& text, int& out) {
     return true;
 }
 
-// ---------- safe keyboard input ----------
+//  safe keyboard input
 
 inline string readLine(const string& prompt) {
     cout << prompt;

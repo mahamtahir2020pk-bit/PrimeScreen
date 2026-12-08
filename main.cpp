@@ -37,16 +37,19 @@ void printMenu() {
 // Shows the list of shows and lets the user pick one. Returns nullptr if the user goes back.
 Show* selectShow(Cinema& cinema) {
     cinema.displayShows();
-    int id = readInt("\n  Enter show ID (0 = back): ", 0, cinema.showCount);
+    int id = readInt("\n  Enter show ID (0 to back): ", 0, cinema.showCount);
     if (id == 0) return nullptr;
+
     return cinema.findShow(id);
 }
 
 // main menu actions
 
 void bookTickets(Cinema& cinema) {
+
     cout << "\n   AVAILABLE MOVIES \n";
     cout << "  Rooms: Economy ($8), Business ($12), First Class ($20)\n";
+
     Show* s = selectShow(cinema);
     if (s == nullptr) return;
 
@@ -58,7 +61,10 @@ void bookTickets(Cinema& cinema) {
     }
 
     int k = readInt("\n  How many people in the group (1-" + to_string(Cinema::MAX_GROUP) + ", 0 = back): ", 0, Cinema::MAX_GROUP);
-    if (k == 0) return;
+
+    if (k == 0)
+        return;
+
     string name = readText("  Customer name: ");
 
     SeatSuggestion best[3];
@@ -67,44 +73,57 @@ void bookTickets(Cinema& cinema) {
     // Not possible: no block of k seats together -> sold-out handling
     if (found == 0) {
         cout << "\n  Sorry, there are no " << k << " seats together in this show.\n";
+
         SeatSuggestion alt;
         Show* other = cinema.findAlternativeShow(s, k, alt);
+
         if (other == nullptr) {
             cout << "  No other screening of this movie has " << k << " seats together either.\n";
             return;
         }
-        cout << "  But show " << other->showID << " (" << cinema.movies[other->movieIndex].title << ", "
-            << cinema.rooms[other->roomIndex].name << ", " << other->slot << ") has seats "
-            << seatRange(alt.row, alt.startCol, k) << ".\n";
+        cout << "  But show " << other->showID << " (" << cinema.movies[other->movieIndex].title << ", " << cinema.rooms[other->roomIndex].name << ", " << other->slot << ") has seats " << seatRange(alt.row, alt.startCol, k) << ".\n";
+
         if (readYesNo("  Book those seats instead?")) {
             Booking b;
-            if (cinema.bookSeats(other, alt.row, alt.startCol, k, name, b)) cinema.printTicket(b);
-            else cout << "  [!] Booking failed.\n";
+
+            if (cinema.bookSeats(other, alt.row, alt.startCol, k, name, b))
+                cinema.printTicket(b);
+            else
+                cout << "  [!] Booking failed.\n";
         }
         return;
     }
 
     cout << "\n  Best seats for " << k << " people (closest to the screen centre):\n";
+
     for (int i = 0; i < found; i++)
-        cout << "   " << (i + 1) << ". " << seatRange(best[i].row, best[i].startCol, k)
-        << "   (distance " << fixed1(-best[i].score) << ")\n";
+        cout << "   " << (i + 1) << ". " << seatRange(best[i].row, best[i].startCol, k) << "   (distance " << fixed1(-best[i].score) << ")\n";
+
     s->seatMap->display(&best[0]);
 
     Booking b;
     if (readYesNo("\n  Book the best seats " + seatRange(best[0].row, best[0].startCol, k) + "?")) {
-        if (cinema.bookSeats(s, best[0].row, best[0].startCol, k, name, b)) cinema.printTicket(b);
-        else cout << "  [!] Booking failed.\n";
+        if (cinema.bookSeats(s, best[0].row, best[0].startCol, k, name, b))
+            cinema.printTicket(b);
+        else 
+            cout << "  [!] Booking failed.\n";
+
         return;
     }
 
     // The user wants to choose the seats by hand.
     while (true) {
         string text = trim(readLine("  Enter the FIRST seat of your block (example C5, 0 = cancel): "));
-        if (text == "0") { cout << "  Booking cancelled.\n"; return; }
+
+        if (text == "0")
+        {
+            cout << "  Booking cancelled.\n";
+            return;
+        }
+
         int row = 0, col = 0;
         if (!parseSeat(text, s->seatMap->getRows(), s->seatMap->getCols(), row, col)) {
-            cout << "  [!] That seat does not exist. Rows are A-" << (char)('A' + s->seatMap->getRows() - 1)
-                << ", seats 1-" << s->seatMap->getCols() << ".\n";
+            cout << "  [!] That seat does not exist. Rows are A-" << (char)('A' + s->seatMap->getRows() - 1) << ", seats 1-" << s->seatMap->getCols() << ".\n";
             continue;
         }
         if (!s->seatMap->isBlockFree(row, col, k)) {
@@ -112,15 +131,16 @@ void bookTickets(Cinema& cinema) {
             continue;
         }
         if (cinema.bookSeats(s, row, col, k, name, b)) cinema.printTicket(b);
+
         return;
     }
 }
 
 void viewSeatMap(Cinema& cinema) {
     Show* s = selectShow(cinema);
-    if (s == nullptr) return;
-    cout << "\n  " << cinema.movies[s->movieIndex].title << " - " << cinema.rooms[s->roomIndex].name
-        << " - " << s->slot;
+    if (s == nullptr)
+        return;
+    cout << "\n  " << cinema.movies[s->movieIndex].title << " - " << cinema.rooms[s->roomIndex].name << " - " << s->slot;
     s->seatMap->display();
 }
 
@@ -134,61 +154,90 @@ void bestSeatMenu(Cinema& cinema) {
     int found = cinema.suggestSeats(s, k, best, 3);
     if (found == 0) {
         cout << "\n  No block of " << k << " seats together is free in this show.\n";
+
         SeatSuggestion alt;
         Show* other = cinema.findAlternativeShow(s, k, alt);
+
         if (other != nullptr)
-            cout << "  Try show " << other->showID << " (" << other->slot << "): seats "
-            << seatRange(alt.row, alt.startCol, k) << " are free together.\n";
+            cout << "  Try show " << other->showID << " (" << other->slot << "): seats " << seatRange(alt.row, alt.startCol, k) << " are free together.\n";
+
         return;
     }
     cout << "\n  Top " << found << " suggestion(s) for " << k << " people sitting together:\n";
     for (int i = 0; i < found; i++)
-        cout << "   " << (i + 1) << ". " << seatRange(best[i].row, best[i].startCol, k)
-        << "   (distance from screen centre: " << fixed1(-best[i].score) << ")\n";
+        cout << "   " << (i + 1) << ". " << seatRange(best[i].row, best[i].startCol, k) << "   (distance from screen centre: " << fixed1(-best[i].score) << ")\n";
     cout << "  The best option is shown with # on the map.\n";
     s->seatMap->display(&best[0]);
 }
 
 void searchTicket(Cinema& cinema) {
     int id = readInt("\n  Enter ticket ID (0 = back): ", 0, 999999999);
-    if (id == 0) return;
+
+    if (id == 0)
+        return;
     Booking* b = cinema.findBooking(id);
-    if (b == nullptr) cout << "  [!] No active ticket with ID " << id << ".\n";
+
+    if (b == nullptr)
+        cout << "  [!] No active ticket with ID " << id << ".\n";
+
     else cinema.printTicket(*b);
 }
 
 void cancelTicket(Cinema& cinema) {
     int id = readInt("\n  Enter ticket ID to cancel (0 = back): ", 0, 999999999);
-    if (id == 0) return;
+
+    if (id == 0) 
+        return;
+
     Booking* b = cinema.findBooking(id);
-    if (b == nullptr) { cout << "  [!] No active ticket with ID " << id << ".\n"; return; }
+
+    if (b == nullptr)
+    { 
+        cout << "  [!] No active ticket with ID " << id << ".\n"; 
+        return; 
+    }
     cinema.printTicket(*b);
-    if (!readYesNo("  Cancel this ticket?")) { cout << "  Nothing was cancelled.\n"; return; }
+
+    if (!readYesNo("  Cancel this ticket?"))
+    { 
+        cout << "  Nothing was cancelled.\n";
+        return;
+    }
+
     Booking done;
     if (cinema.cancelBooking(id, done))
-        cout << "  Ticket " << done.ticketID << " cancelled. Seats " << seatRange(done.row, done.startCol, done.seatCount)
-        << " are free again. (You can undo this from the menu.)\n";
+        cout << "  Ticket " << done.ticketID << " cancelled. Seats " << seatRange(done.row, done.startCol, done.seatCount) << " are free again. (You can undo this from the menu.)\n";
 }
 
 void undoCancellation(Cinema& cinema) {
     Booking b;
     int result = cinema.undoLastCancellation(b);
-    if (result == UNDO_NOTHING) cout << "\n  There is no cancellation to undo.\n";
-    else if (result == UNDO_OK) { cout << "\n  Restored the last cancelled ticket:"; cinema.printTicket(b); }
-    else cout << "\n  [!] Ticket " << b.ticketID << " could not be restored because its seats were sold again.\n";
+    if (result == UNDO_NOTHING) 
+        cout << "\n  There is no cancellation to undo.\n";
+    else if (result == UNDO_OK) 
+    {
+        cout << "\n  Restored the last cancelled ticket:";
+        cinema.printTicket(b); 
+    }
+    else 
+        cout << "\n  [!] Ticket " << b.ticketID << " could not be restored because its seats were sold again.\n";
 }
 
 void viewShowBookings(Cinema& cinema) {
     Show* s = selectShow(cinema);
-    if (s == nullptr) return;
-    cout << "\n  Bookings for " << cinema.movies[s->movieIndex].title << " - " << s->slot
-        << " (" << s->bookings.getCount() << " tickets)\n";
-    if (s->bookings.getCount() == 0) { cout << "  No bookings yet.\n"; return; }
+
+    if (s == nullptr)
+        return;
+    cout << "\n  Bookings for " << cinema.movies[s->movieIndex].title << " - " << s->slot << " (" << s->bookings.getCount() << " tickets)\n";
+
+    if (s->bookings.getCount() == 0)
+    {
+        cout << "  No bookings yet.\n";
+        return;
+    }
     cout << "  " << padRight("Ticket", 9) << padRight("Customer", 22) << padRight("Seats", 10) << "Price\n";
     for (BookingNode* n = s->bookings.getHead(); n != nullptr; n = n->next)
-        cout << "  " << padRight(to_string(n->data.ticketID), 9) << padRight(n->data.customerName, 22)
-        << padRight(seatRange(n->data.row, n->data.startCol, n->data.seatCount), 10)
-        << "$" << n->data.totalPrice << "\n";
+        cout << "  " << padRight(to_string(n->data.ticketID), 9) << padRight(n->data.customerName, 22) << padRight(seatRange(n->data.row, n->data.startCol, n->data.seatCount), 10) << "$" << n->data.totalPrice << "\n";
 }
 
 void counterMenu(Cinema& cinema) {
@@ -199,87 +248,114 @@ void counterMenu(Cinema& cinema) {
             << "  2. Serve next customer\n"
             << "  3. Show the queue\n"
             << "  0. Back\n";
-        int choice = readInt("  Choose: ", 0, 3);
+        int choice = readInt("  Enter (0-3): ", 0, 3);
+
         if (choice == 0) return;
 
         if (choice == 1) {
             string name = readText("\n  Customer name: ");
             Show* s = selectShow(cinema);
-            if (s == nullptr) continue;
+
+            if (s == nullptr) 
+                continue;
             int k = readInt("  Group size (1-" + to_string(Cinema::MAX_GROUP) + "): ", 1, Cinema::MAX_GROUP);
+
             Customer c;
             c.customerID = cinema.nextCustomerID++;
             c.name = name;
             c.showID = s->showID;
             c.groupSize = k;
             c.arrivalSec = 0;
+
             cinema.customerQueue.enqueue(c);
-            cout << "  " << name << " joined the queue as customer #" << c.customerID
-                << " (position " << cinema.customerQueue.size() << ").\n";
+
+            cout << "  " << name << " joined the queue as customer #" << c.customerID << " (position " << cinema.customerQueue.size() << ").\n";
         }
         else if (choice == 2) {
             Customer c;
-            if (!cinema.customerQueue.dequeue(c)) { cout << "  The queue is empty.\n"; continue; }
+            if (!cinema.customerQueue.dequeue(c)) 
+            {
+                cout << "  The queue is empty.\n";
+                continue; 
+            }
+
             Show* s = cinema.findShow(c.showID);
             cout << "  Now serving #" << c.customerID << " " << c.name << " (" << c.groupSize << " people).\n";
+
             Booking b;
             if (s != nullptr && cinema.bookBestSeats(s, c.groupSize, c.name, b)) {
                 cinema.printTicket(b);
                 continue;
             }
             cout << "  [!] No " << c.groupSize << " seats together in the requested show.\n";
+
             SeatSuggestion alt;
             Show* other = (s != nullptr) ? cinema.findAlternativeShow(s, c.groupSize, alt) : nullptr;
-            if (other == nullptr) { cout << "  No other screening available. Customer leaves.\n"; continue; }
-            cout << "  Show " << other->showID << " (" << other->slot << ") has seats "
-                << seatRange(alt.row, alt.startCol, c.groupSize) << ".\n";
-            if (readYesNo("  Move the customer to that show?") &&
-                cinema.bookSeats(other, alt.row, alt.startCol, c.groupSize, c.name, b))
+
+            if (other == nullptr) 
+            {
+                cout << "  No other screening available. Customer leaves.\n";
+                continue; 
+            }
+            cout << "  Show " << other->showID << " (" << other->slot << ") has seats " << seatRange(alt.row, alt.startCol, c.groupSize) << ".\n";
+
+            if (readYesNo("  Move the customer to that show?") && cinema.bookSeats(other, alt.row, alt.startCol, c.groupSize, c.name, b))
                 cinema.printTicket(b);
             else
                 cout << "  Customer leaves without a ticket.\n";
         }
         else {
-            if (cinema.customerQueue.isEmpty()) { cout << "  The queue is empty.\n"; continue; }
+            if (cinema.customerQueue.isEmpty())
+            {
+                cout << "  The queue is empty.\n";
+                continue;
+            }
             int pos = 1;
+
             cout << "\n  Pos  ID    Name                  Show  People\n";
+
             for (CustomerQueue::Node* n = cinema.customerQueue.getFront(); n != nullptr; n = n->next, pos++)
-                cout << "  " << padRight(to_string(pos), 5) << padRight(to_string(n->data.customerID), 6)
-                << padRight(n->data.name, 22) << padRight(to_string(n->data.showID), 6)
-                << n->data.groupSize << "\n";
+                cout << "  " << padRight(to_string(pos), 5) << padRight(to_string(n->data.customerID), 6) << padRight(n->data.name, 22) << padRight(to_string(n->data.showID), 6) << n->data.groupSize << "\n";
         }
     }
 }
 
 void runSimulation(Cinema& cinema) {
     cout << "\n  The simulation books real tickets for 500 random buyers.\n";
-    if (readYesNo("  Clear all existing bookings first (recommended)?")) cinema.clearAllBookings();
+    if (readYesNo("  Clear all existing bookings first (recommended)?"))
+        cinema.clearAllBookings();
+
     Simulation sim(cinema, 500);
     sim.run();
 }
 
 void generateData(Cinema& cinema) {
-    if (!readYesNo("\n  This clears the current bookings and creates 1000 new tickets. Continue?")) return;
+    if (!readYesNo("\n  This clears the current bookings and creates 1000 new tickets. Continue?")) 
+        return;
     cinema.clearAllBookings();
     int made = cinema.generateDataset(1000);
     cout << "  Created " << made << " tickets.\n";
 }
 
 void resetBookings(Cinema& cinema) {
-    if (!readYesNo("\n  Delete ALL bookings, cancellations and the queue?")) return;
+    if (!readYesNo("\n  Delete ALL bookings, cancellations and the queue?"))
+        return;
     cinema.clearAllBookings();
     cout << "  Everything was cleared. The cinema is empty now.\n";
 }
 
 void saveData(const Cinema& cinema) {
     string error;
-    if (FileManager::saveAll(cinema, error)) cout << "\n  All data saved.\n";
-    else cout << "\n  [!] Could not save: " << error << "\n";
+    if (FileManager::saveAll(cinema, error))
+        cout << "\n  All data saved.\n";
+    else
+        cout << "\n  [!] Could not save: " << error << "\n";
 }
 
 //main
 
 int main() {
+
     srand((unsigned int)time(0));
     Cinema cinema;
 
@@ -290,7 +366,9 @@ int main() {
     else {
         cout << "\n  No saved data found. Creating the default cinema and generating 1000 test tickets\n";
         cinema.setupDefaults();
+
         int made = cinema.generateDataset(1000);
+
         cout << "  Done: " << cinema.showCount << " shows and " << made << " tickets created.\n";
     }
 
@@ -298,21 +376,47 @@ int main() {
         while (true) {
             printHeader(cinema);
             printMenu();
-            int choice = readInt("\n  Choose an option: ", 0, 12);
-            if (choice == 0) break;
+            int choice = readInt("\n  Enter an option (0-12): ", 0, 12);
+            if (choice == 0) 
+                break;
+
             switch (choice) {
-            case 1: bookTickets(cinema); break;
-            case 2: viewSeatMap(cinema); break;
-            case 3: bestSeatMenu(cinema); break;
-            case 4: searchTicket(cinema); break;
-            case 5: cancelTicket(cinema); break;
-            case 6: undoCancellation(cinema); break;
-            case 7: viewShowBookings(cinema); break;
-            case 8: counterMenu(cinema); break;
-            case 9: runSimulation(cinema); break;
-            case 10: generateData(cinema); break;
-            case 11: resetBookings(cinema); break;
-            case 12: saveData(cinema); break;
+            case 1:
+                bookTickets(cinema); 
+                break;
+            case 2: 
+                viewSeatMap(cinema);
+                break;
+            case 3: 
+                bestSeatMenu(cinema);
+                break;
+            case 4: 
+                searchTicket(cinema); 
+                break;
+            case 5:
+                cancelTicket(cinema);
+                break;
+            case 6:
+                undoCancellation(cinema);
+                break;
+            case 7:
+                viewShowBookings(cinema);
+                break;
+            case 8:
+                counterMenu(cinema); 
+                break;
+            case 9: 
+                runSimulation(cinema);
+                break;
+            case 10:
+                generateData(cinema);
+                break;
+            case 11:
+                resetBookings(cinema);
+                break;
+            case 12: 
+                saveData(cinema);
+                break;
             }
             pause();
         }
@@ -327,5 +431,6 @@ int main() {
         return 1;
     }
     cout << "  All data saved. Goodbye!\n";
+
     return 0;
 }
